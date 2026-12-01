@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
+### Added
+
+- **リンクで開いた新タブを Ctrl+Q の次の切替先にする** — ページ内リンクをバックグラウンドの新タブで開いても、そのタブは一度アクティブにするまで MRU に入らず、Ctrl+Q で直接移動できなかった。リンク由来の新タブを MRU の opener (開いた元のタブ) の直後に差し込み、Ctrl+Q を 1 回押せば移れるようにした。オプション画面 > 一般 の「リンクで開いた新タブをすぐ切り替えられるようにする」で切り替えられる (デフォルト ON)。Cmd+T などリンク以外で開いたタブは対象外。
+
 ### Changed
 
+- **サムネイルを tabId ごとのキーに分割** — サムネイルは全件を単一キー `thumbnails` に詰めていたため、1 枚撮る・読むたびに全件 (環境によっては数 MB) の読み書きが発生していた。タブごとの独立したキー (`thumb:<tabId>`) に分け、件数上限・TTL・容量表示は軽量な index で管理する。旧形式のサムネイルは引き継がずに破棄するため、更新直後は各タブを一度アクティブにするまでサムネイルが表示されない。検索パレットはサムネイルを使わないので受け渡しをやめた。
 - **サムネイルを縮小して保存** — `captureVisibleTab` は device pixel で返るため、Retina では表示枠 (最大 180px 幅) の約 25 倍の画像を storage 書き込み・SW→CS の IPC・ページ側の JPEG デコードに通しており、Ctrl+Q 初回の表示が重かった。撮影後に幅 384px (DPR 2 相当) まで縮小してから保存する。縮小に失敗した場合はフル解像度で保存せず、そのタブのサムネイルを撮らない。
 
 ### Internal
@@ -101,7 +108,8 @@ Initial public release submitted to the Chrome Web Store.
 - **Popup** — Tab stats, quick actions (close inactive / close duplicates / suspend all), recent restore-history (5 entries).
 - **Privacy** — All data is stored locally in `chrome.storage`. No network requests are made and no personal data is collected.
 
-[Unreleased]: https://github.com/minisera/tabzen/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/minisera/tabzen/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/minisera/tabzen/releases/tag/v1.2.0
 [1.1.0]: https://github.com/minisera/tabzen/releases/tag/v1.1.0
 [1.0.3]: https://github.com/minisera/tabzen/releases/tag/v1.0.3
 [1.0.2]: https://github.com/minisera/tabzen/releases/tag/v1.0.2
