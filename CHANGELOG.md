@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **サムネイルを縮小して保存** — `captureVisibleTab` は device pixel で返るため、Retina では表示枠 (最大 180px 幅) の約 25 倍の画像を storage 書き込み・SW→CS の IPC・ページ側の JPEG デコードに通しており、Ctrl+Q 初回の表示が重かった。撮影後に幅 384px (DPR 2 相当) まで縮小してから保存する。縮小に失敗した場合はフル解像度で保存せず、そのタブのサムネイルを撮らない。
+
 ### Internal
 
 - **リリースの自動化** — `package.json` の version を上げた PR を main にマージすると、`vX.Y.Z` タグ + GitHub Release の作成から Chrome Web Store API (v2) での審査提出 (通過後に自動公開) までを `release.yml` が行うようにした。従来はマージ後に手でタグを push し、zip をデベロッパーダッシュボードから手動アップロードしていた。Web Store の認証情報は依存パッケージのコードを実行するビルド job とは別ランナーの job (environment `chrome-web-store`) だけに渡す。あわせて CI で現在の version の CHANGELOG セクション / リンク参照を検証し、書き漏れたままマージされて自動リリースが走るのを防ぐ。手順は `RELEASING.md`。
