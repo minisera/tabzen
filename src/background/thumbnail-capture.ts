@@ -29,6 +29,40 @@ function canCaptureUrl(url: string | undefined): boolean {
   return true;
 }
 
+// 描画先は横レイアウトのカードが最大 180px 幅。DPR 2 の Retina を見込んで
+// その倍を上限にする。captureVisibleTab は device pixel (Retina で 2880px 幅)
+// で返るため、縮小しないと表示面積の約 25 倍のバイト列を storage 書き込み・
+// SW→CS の IPC・ページのメインスレッドでの JPEG デコードに通すことになる。
+const MAX_WIDTH = 384;
+const QUALITY = 0.7;
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error('FileReader failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function downscale(dataUrl: string): Promise<string> {
+  const blob = await (await fetch(dataUrl)).blob();
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const scale = Math.min(1, MAX_WIDTH / bitmap.width);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2d context unavailable');
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const out = await canvas.convertToBlob({ type: 'image/jpeg', quality: QUALITY });
+    return await blobToDataUrl(out);
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function captureActiveTabThumbnail(tabId: number, windowId: number): Promise<void> {
   const now = Date.now();
   const lastCaptureAt = lastCaptureAtByWindow.get(windowId) ?? 0;
@@ -44,9 +78,17 @@ export async function captureActiveTabThumbnail(tabId: number, windowId: number)
       format: 'jpeg',
       quality: 40,
     });
-    if (dataUrl) {
-      await setThumbnail(tabId, dataUrl);
+    if (!dataUrl) return;
+    // 縮小に失敗したら保存しない。フル解像度をそのまま置くと Ctrl+Q 初回の
+    // 重さが黙って戻り、しかも storage が小さいままなので気づけなくなる。
+    let thumbnail: string;
+    try {
+      thumbnail = await downscale(dataUrl);
+    } catch (err) {
+      console.warn('[Tab Zen] thumbnail downscale failed', err);
+      return;
     }
+    await setThumbnail(tabId, thumbnail);
   } catch {
     // capture 不可 (chrome:// / 権限不足 / rate limit) は握りつぶす
   }
